@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Present - Editor</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --sidebar-width: 220px;
+      --bg: #1e1e2e;
+      --bg-surface: #282840;
+      --bg-hover: #353550;
+      --bg-active: #44446a;
+      --text: #cdd6f4;
+      --text-dim: #888ca0;
+      --accent: #00ADD8;
+      --accent-hover: #33c0e0;
+      --border: #3a3a5a;
+      --editor-bg: #1a1a2e;
+      --editor-text: #e0e0e0;
+      --scrollbar-thumb: #555;
+      --scrollbar-track: #2a2a3a;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top toolbar */
+    .toolbar {
+      height: 48px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 12px;
+      z-index: 100;
+    }
+    .toolbar-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+      margin-right: 16px;
+    }
+    .toolbar-btn {
+      background: var(--bg-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+    }
+    .toolbar-btn:hover { background: var(--bg-active); border-color: var(--accent); }
+    .toolbar-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .toolbar-btn.primary:hover { background: var(--accent-hover); }
+    .toolbar-btn:disabled { opacity: 0.4; cursor: default; }
+    .toolbar-status {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-left: auto;
+    }
+    .toolbar-status.saved { color: #a6e3a1; }
+    .toolbar-status.error { color: #f38ba8; }
+    .toolbar-separator {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+    }
+
+    /* Main layout */
+    .main {
+      display: flex;
+      height: calc(100vh - 48px);
+    }
+
+    /* File list sidebar */
+    .sidebar {
+      width: var(--sidebar-width);
+      min-width: var(--sidebar-width);
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 12px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border);
+    }
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .file-item {
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      transition: all 0.12s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .file-item:hover { background: var(--bg-hover); }
+    .file-item.active {
+      background: var(--bg-active);
+      border-left-color: var(--accent);
+      color: #fff;
+    }
+    .file-item.modified::after {
+      content: ' \2022';
+      color: var(--accent);
+    }
+
+    /* Slide list within file */
+    .slide-list {
+      border-top: 1px solid var(--border);
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+    .slide-item {
+      padding: 6px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      border-left: 3px solid transparent;
+      transition: all 0.12s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slide-item:hover { background: var(--bg-hover); }
+    .slide-item.active {
+      background: var(--bg-active);
+      border-left-color: var(--accent);
+    }
+    .slide-num {
+      font-size: 10px;
+      color: var(--text-dim);
+      min-width: 20px;
+    }
+    .slide-title-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Editor + Preview area */
+    .content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Code editor panel */
+    .editor-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .editor-tabs {
+      display: flex;
+      align-items: center;
+      height: 36px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+      gap: 4px;
+    }
+    .editor-tab {
+      padding: 6px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 4px 4px 0 0;
+      color: var(--text-dim);
+      transition: all 0.12s;
+    }
+    .editor-tab:hover { color: var(--text); }
+    .editor-tab.active {
+      background: var(--editor-bg);
+      color: var(--text);
+    }
+    .editor-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    textarea#editor {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      background-color: #1a1a2e !important;
+      color: #e0e0e0 !important;
+      caret-color: #e0e0e0;
+      border: none;
+      resize: none;
+      padding: 12px 16px;
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      tab-size: 2;
+      outline: none;
+      overflow: auto;
+      white-space: pre;
+      word-wrap: normal;
+      -webkit-text-fill-color: #e0e0e0;
+    }
+    #editor::selection {
+      background: var(--bg-active);
+    }
+
+    /* Properties panel */
+    .props-panel {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: var(--editor-bg);
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .props-panel.active { display: flex; }
+    .prop-group {
+      margin-bottom: 16px;
+    }
+    .prop-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+    .prop-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .prop-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      min-width: 110px;
+    }
+    .prop-input {
+      flex: 1;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+    }
+    .prop-input:focus { border-color: var(--accent); }
+
+    /* Resizer */
+    .resizer {
+      width: 5px;
+      background: var(--border);
+      cursor: col-resize;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    .resizer:hover, .resizer.active { background: var(--accent); }
+
+    /* Preview panel */
+    .preview-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: #000;
+    }
+    .preview-header {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+    .preview-slide-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: auto;
+    }
+    .preview-slide-nav button {
+      background: var(--bg-hover);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .preview-slide-nav button:hover { background: var(--bg-active); }
+    .preview-slide-nav span { font-size: 12px; color: var(--text-dim); min-width: 50px; text-align: center; }
+    .preview-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      overflow: hidden;
+    }
+    .preview-frame-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #preview-frame {
+      border: none;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #777; }
+
+    /* Line numbers */
+    .editor-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      height: 100%;
+    }
+    .line-numbers {
+      background: var(--bg-surface);
+      color: var(--text-dim);
+      font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 12px 8px 12px 12px;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      min-width: 48px;
+      max-width: 64px;
+      border-right: 1px solid var(--border);
+      white-space: pre;
+    }
+
+    /* Keyboard shortcut hint */
+    kbd {
+      background: var(--bg-hover);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-family: inherit;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Toolbar -->
+<div class="toolbar">
+  <span class="toolbar-title">Present Editor</span>
+  <button class="toolbar-btn primary" id="btn-save" onclick="saveFile()" disabled>Save</button>
+  <button class="toolbar-btn" id="btn-new" onclick="newFile()">New File</button>
+  <div class="toolbar-separator"></div>
+  <button class="toolbar-btn" onclick="window.open('/', '_blank')">View Presentation</button>
+  <span class="toolbar-status" id="status"></span>
+</div>
+
+<!-- Main layout -->
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-header">Files</div>
+    <div class="file-list" id="file-list"></div>
+    <div class="sidebar-header">Slides</div>
+    <div class="slide-list" id="slide-list"></div>
+  </div>
+
+  <!-- Content: Editor + Preview -->
+  <div class="content">
+    <!-- Editor panel -->
+    <div class="editor-panel" id="editor-panel">
+      <div class="editor-tabs">
+        <div class="editor-tab active" id="tab-source" onclick="switchEditorTab('source')">Source</div>
+        <div class="editor-tab" id="tab-properties" onclick="switchEditorTab('properties')">Slide Properties</div>
+      </div>
+      <div class="editor-wrap" id="editor-wrap">
+        <div class="editor-container" id="editor-container">
+          <div class="line-numbers" id="line-numbers">1</div>
+          <textarea id="editor" spellcheck="false" placeholder="Select a file to start editing..."></textarea>
+        </div>
+        <div class="props-panel" id="props-panel">
+          <div class="prop-group">
+            <div class="prop-group-title">Slide Settings</div>
+            <div class="prop-row">
+              <span class="prop-label">Title</span>
+              <input class="prop-input" id="prop-title" placeholder=".slide.title(...)">
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Font Size</span>
+              <input class="prop-input" id="prop-font-size" placeholder="5svh">
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Background Color</span>
+              <input class="prop-input" id="prop-bg-color" placeholder="#FFFFFF">
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Background Image</span>
+              <input class="prop-input" id="prop-bg-image" placeholder="path/to/image.png">
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">CSS Class</span>
+              <input class="prop-input" id="prop-css-class" placeholder="custom-class">
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Custom CSS</span>
+              <input class="prop-input" id="prop-css" placeholder="color: red; ...">
+            </div>
+          </div>
+          <div class="prop-group">
+            <div class="prop-group-title">Actions</div>
+            <div class="prop-row">
+              <button class="toolbar-btn" onclick="applyProperties()">Apply to Slide</button>
+              <button class="toolbar-btn" onclick="insertSlideAbove()">Insert Slide Above</button>
+              <button class="toolbar-btn" onclick="insertSlideBelow()">Insert Slide Below</button>
+            </div>
+          </div>
+          <div class="prop-group">
+            <div class="prop-group-title">Insert Element</div>
+            <div class="prop-row">
+              <button class="toolbar-btn" onclick="insertElement('image')">Image</button>
+              <button class="toolbar-btn" onclick="insertElement('center')">Center Block</button>
+              <button class="toolbar-btn" onclick="insertElement('code')">Code Block</button>
+            </div>
+            <div class="prop-row">
+              <button class="toolbar-btn" onclick="insertElement('cast')">Runnable Code</button>
+              <button class="toolbar-btn" onclick="insertElement('table')">Table</button>
+              <button class="toolbar-btn" onclick="insertElement('style')">Styled Text</button>
+            </div>
+          </div>
+          <div class="prop-group">
+            <div class="prop-group-title">Keyboard Shortcuts</div>
+            <div class="prop-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+              <span style="font-size: 12px;"><kbd>Ctrl+S</kbd> Save file</span>
+              <span style="font-size: 12px;"><kbd>Ctrl+G</kbd> Go to slide by number</span>
+              <span style="font-size: 12px;"><kbd>Tab</kbd> Insert two spaces</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resizer -->
+    <div class="resizer" id="resizer"></div>
+
+    <!-- Preview panel -->
+    <div class="preview-panel" id="preview-panel">
+      <div class="preview-header">
+        <span>Preview</span>
+        <div class="preview-slide-nav">
+          <button onclick="previewNav(-1)">&larr;</button>
+          <span id="preview-page-info">-</span>
+          <button onclick="previewNav(1)">&rarr;</button>
+        </div>
+      </div>
+      <div class="preview-wrap">
+        <div class="preview-frame-container" id="preview-frame-container">
+          <iframe id="preview-frame" src="about:blank"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  // State
+  let files = [];
+  let fileContents = {};  // cache: filename -> content
+  let currentFile = null;
+  let originalContent = "";
+  let currentSlides = [];
+  let currentSlideIndex = 0;
+  let previewPage = 0;
+  let globalSlideOffset = 0;  // slide offset for current file within full presentation
+  let saveTimeout = null;
+  let isModified = false;
+
+  const editor = document.getElementById("editor");
+  const lineNumbers = document.getElementById("line-numbers");
+  const status = document.getElementById("status");
+  const btnSave = document.getElementById("btn-save");
+
+  // --- File List ---
+  async function loadFiles() {
+    try {
+      const resp = await fetch("/api/editor/files");
+      files = await resp.json();
+      // Pre-load all file contents for slide offset calculation
+      for (const f of files) {
+        try {
+          const r = await fetch(`/api/editor/file?name=${encodeURIComponent(f.name)}`);
+          const d = await r.json();
+          fileContents[f.name] = d.content;
+        } catch(e) { /* skip */ }
+      }
+      renderFileList();
+      if (files.length > 0 && !currentFile) {
+        selectFile(files[0].name);
+      }
+    } catch (e) {
+      setStatus("Failed to load files", "error");
+    }
+  }
+
+  // Count rendered pages in content. Mirrors the server parser:
+  //   - skips .template{...} ... .template.end blocks (extracted globally, never become slides)
+  //   - skips .notes/.admin/.header/.footer blocks (don't make a slide on their own)
+  //   - skips pure directive lines (.global., .slide., .title(, .replace, etc.)
+  //   - a slide separator only flushes a slide if the buffer had real visual content
+  //   - each .transition within a slide block adds one extra rendered page
+  function countSlidesInContent(content) {
+    // Strip template definitions globally
+    content = content.replace(/^\.template[\{\(][\s\S]*?^\.template\.end$/gm, "");
+
+    const lines = content.split("\n");
+    let count = 0;
+    let blockHasContent = false;
+    let transitionsInBlock = 0;
+    let i = 0;
+
+    const flush = () => {
+      if (blockHasContent) count += 1 + transitionsInBlock;
+      blockHasContent = false;
+      transitionsInBlock = 0;
+    };
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const t = line.trim();
+
+      // Slide separator
+      if (/^\.(={3,}|-{3,})/.test(line)) { flush(); i++; continue; }
+
+      // Block directives — skip whole block
+      const m = t.match(/^\.(notes|admin|header|footer)\b/);
+      if (m && !t.includes(".end")) {
+        const tag = m[1]; i++;
+        while (i < lines.length && !lines[i].trim().startsWith("." + tag + ".end")) i++;
+        i++; continue;
+      }
+
+      // Transition: extra rendered page within current block
+      if (/^\.transition/.test(t)) { transitionsInBlock++; i++; continue; }
+
+      // Empty line
+      if (!t) { i++; continue; }
+
+      // Pure directive lines (don't count as visual content)
+      if (/^\.(global\.|slide\.|title\(|author\(|replace|\/\/|download|execute|api\.|link\b|template\.end)/.test(t)) {
+        i++; continue;
+      }
+
+      // Anything else is real visual content
+      blockHasContent = true;
+      i++;
+    }
+    flush();
+    return count;
+  }
+
+  function computeGlobalOffset(targetFile) {
+    let offset = 0;
+    for (const f of files) {
+      if (f.name === targetFile) break;
+      const content = fileContents[f.name] || "";
+      offset += countSlidesInContent(content);
+    }
+    return offset;
+  }
+
+  function renderFileList() {
+    const list = document.getElementById("file-list");
+    list.innerHTML = files.map(f =>
+      `<div class="file-item ${f.name === currentFile ? 'active' : ''}" onclick="window._selectFile('${f.name}')">${f.name}</div>`
+    ).join("");
+  }
+
+  async function selectFile(name) {
+    if (currentFile && isModified) {
+      if (!confirm("You have unsaved changes. Discard?")) return;
+    }
+    try {
+      const resp = await fetch(`/api/editor/file?name=${encodeURIComponent(name)}`);
+      const data = await resp.json();
+      currentFile = name;
+      originalContent = data.content;
+      fileContents[name] = data.content;
+      editor.value = data.content;
+      isModified = false;
+      btnSave.disabled = true;
+      globalSlideOffset = computeGlobalOffset(name);
+      renderFileList();
+      parseSlides();
+      updateLineNumbers();
+      setStatus(`Loaded ${name}`, "saved");
+      currentSlideIndex = 0;
+      previewPage = globalSlideOffset;
+      renderSlideList();
+      refreshPreview();
+    } catch (e) {
+      setStatus(`Failed to load ${name}`, "error");
+    }
+  }
+  window._selectFile = selectFile;
+
+  // --- Slide Parsing ---
+  // Returns true if the line range contains real visual content (not just directives/templates).
+  function blockHasVisualContent(lines, start, end) {
+    let i = start;
+    while (i <= end) {
+      const t = (lines[i] || "").trim();
+      // Skip template blocks
+      if (/^\.template[\{\(]/.test(t)) {
+        i++;
+        while (i <= end && !(lines[i] || "").trim().startsWith(".template.end")) i++;
+        i++; continue;
+      }
+      // Skip block directives
+      const m = t.match(/^\.(notes|admin|header|footer)\b/);
+      if (m && !t.includes(".end")) {
+        const tag = m[1]; i++;
+        while (i <= end && !(lines[i] || "").trim().startsWith("." + tag + ".end")) i++;
+        i++; continue;
+      }
+      if (!t) { i++; continue; }
+      if (/^\.(global\.|slide\.|title\(|author\(|replace|\/\/|download|execute|api\.|link\b|template\.end|transition)/.test(t)) {
+        i++; continue;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function parseSlides() {
+    const content = editor.value;
+    const lines = content.split("\n");
+    currentSlides = [];
+    let slideStart = 0;
+    let slideTitle = "";
+
+    const pushIfReal = (start, end) => {
+      if (start <= end && blockHasVisualContent(lines, start, end)) {
+        currentSlides.push({
+          startLine: start,
+          endLine: end,
+          title: slideTitle || `Slide ${currentSlides.length + 1}`
+        });
+      }
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/^\.(={3,}|-{3,})/.test(line)) {
+        pushIfReal(slideStart, i - 1);
+        slideStart = i + 1;
+        slideTitle = "";
+        continue;
+      }
+      const titleMatch = line.match(/^\.slide\.title\((.+)\)/);
+      if (titleMatch) { slideTitle = titleMatch[1]; continue; }
+      const titleMatch2 = line.match(/^\.TITLE\{(.+)\}/);
+      if (titleMatch2) { slideTitle = titleMatch2[1]; continue; }
+      const headerMatch = line.match(/^#\s+(.+)/);
+      if (headerMatch && !slideTitle) { slideTitle = headerMatch[1]; }
+    }
+    pushIfReal(slideStart, lines.length - 1);
+    renderSlideList();
+  }
+
+  function renderSlideList() {
+    const list = document.getElementById("slide-list");
+    list.innerHTML = currentSlides.map((s, i) =>
+      `<div class="slide-item ${i === currentSlideIndex ? 'active' : ''}" onclick="window._selectSlide(${i})">
+        <span class="slide-num">${i + 1}</span>
+        <span class="slide-title-text">${escapeHtml(s.title)}</span>
+      </div>`
+    ).join("");
+  }
+
+  function selectSlide(index) {
+    if (index < 0 || index >= currentSlides.length) return;
+    currentSlideIndex = index;
+    renderSlideList();
+
+    const slide = currentSlides[index];
+    // Scroll editor to slide start
+    scrollToLine(slide.startLine);
+    // Update preview: count rendered pages (including transitions) for slides before this one
+    previewPage = globalSlideOffset + countRenderedPagesUpTo(index);
+    updatePreviewSlide();
+    loadSlideProperties(index);
+  }
+
+  // Count how many rendered pages exist for source slides 0..index-1 within current file
+  function countRenderedPagesUpTo(index) {
+    const lines = editor.value.split("\n");
+    let rendered = 0;
+    for (let i = 0; i < index && i < currentSlides.length; i++) {
+      rendered++; // the slide itself
+      const s = currentSlides[i];
+      for (let ln = s.startLine; ln <= s.endLine; ln++) {
+        if (/^\.transition/.test(lines[ln].trim())) rendered++;
+      }
+    }
+    return rendered;
+  }
+  window._selectSlide = selectSlide;
+
+  function scrollToLine(lineNum) {
+    const lines = editor.value.split("\n");
+    let charPos = 0;
+    for (let i = 0; i < lineNum && i < lines.length; i++) {
+      charPos += lines[i].length + 1;
+    }
+    editor.focus();
+    editor.setSelectionRange(charPos, charPos);
+    // Approximate scroll position
+    const lineHeight = 22.4; // 14px * 1.6
+    editor.scrollTop = lineNum * lineHeight - 50;
+    lineNumbers.scrollTop = editor.scrollTop;
+  }
+
+  // --- Slide Properties ---
+  function loadSlideProperties(index) {
+    if (index < 0 || index >= currentSlides.length) return;
+    const slide = currentSlides[index];
+    const lines = editor.value.split("\n");
+    const slideLines = lines.slice(slide.startLine, slide.endLine + 1);
+    const content = slideLines.join("\n");
+
+    // Parse properties from content
+    const titleMatch = content.match(/\.slide\.title\((.+?)\)/);
+    document.getElementById("prop-title").value = titleMatch ? titleMatch[1] : "";
+
+    const fontMatch = content.match(/\.slide\.font-size\((.+?)\)/);
+    document.getElementById("prop-font-size").value = fontMatch ? fontMatch[1] : "";
+
+    const bgColorMatch = content.match(/\.slide\.background-color\((.+?)\)/);
+    document.getElementById("prop-bg-color").value = bgColorMatch ? bgColorMatch[1] : "";
+
+    const bgImgMatch = content.match(/\.slide\.background\((.+?)\)/);
+    document.getElementById("prop-bg-image").value = bgImgMatch ? bgImgMatch[1] : "";
+
+    const classMatch = content.match(/\.slide\.class\{(.+?)\}/);
+    document.getElementById("prop-css-class").value = classMatch ? classMatch[1] : "";
+
+    const cssMatch = content.match(/\.slide\.css\{(.+?)\}/);
+    document.getElementById("prop-css").value = cssMatch ? cssMatch[1] : "";
+  }
+
+  window.applyProperties = function() {
+    if (currentSlideIndex < 0 || currentSlideIndex >= currentSlides.length) return;
+    const slide = currentSlides[currentSlideIndex];
+    const lines = editor.value.split("\n");
+    const slideLines = lines.slice(slide.startLine, slide.endLine + 1);
+    let content = slideLines.join("\n");
+
+    const props = [
+      { id: "prop-title", directive: ".slide.title", format: (v) => `.slide.title(${v})` },
+      { id: "prop-font-size", directive: ".slide.font-size", format: (v) => `.slide.font-size(${v})` },
+      { id: "prop-bg-color", directive: ".slide.background-color", format: (v) => `.slide.background-color(${v})` },
+      { id: "prop-bg-image", directive: ".slide.background", format: (v) => `.slide.background(${v})` },
+      { id: "prop-css-class", directive: ".slide.class", format: (v) => `.slide.class{${v}}` },
+      { id: "prop-css", directive: ".slide.css", format: (v) => `.slide.css{${v}}` },
+    ];
+
+    for (const prop of props) {
+      const val = document.getElementById(prop.id).value.trim();
+      const regex = new RegExp(`^\\${prop.directive}[({].*[)}]$`, "m");
+      if (val) {
+        if (regex.test(content)) {
+          content = content.replace(regex, prop.format(val));
+        } else {
+          // Insert after first line (or at start)
+          const firstNewline = content.indexOf("\n");
+          if (firstNewline >= 0) {
+            content = content.slice(0, firstNewline + 1) + prop.format(val) + "\n" + content.slice(firstNewline + 1);
+          } else {
+            content = prop.format(val) + "\n" + content;
+          }
+        }
+      } else {
+        // Remove directive if value is empty
+        content = content.replace(new RegExp(`\\${prop.directive}[({].*[)}]\\n?`, "m"), "");
+      }
+    }
+
+    // Rebuild file content
+    const before = lines.slice(0, slide.startLine).join("\n");
+    const after = lines.slice(slide.endLine + 1).join("\n");
+    const parts = [before, content, after].filter(p => p !== "");
+    editor.value = parts.join("\n");
+    markModified();
+    parseSlides();
+  };
+
+  // --- Insert Elements ---
+  window.insertElement = function(type) {
+    const templates = {
+      image: ".image(path/to/image.png 25svw:25svh)",
+      center: ".center\nYour centered content here\n.center.end",
+      code: "```go\npackage main\n\nfunc main() {\n}\n```",
+      cast: ".cast.edit.save(main.go).run(go run .)\n```go\npackage main\n\nfunc main() {\n}\n```",
+      table: "| Header 1 | Header 2 |\n|----------|----------|\n| Cell 1   | Cell 2   |",
+      style: '.{color: red; font-size: 8svh}(**Styled text**)',
+    };
+    const template = templates[type];
+    if (!template) return;
+    insertAtCursor(template + "\n");
+  };
+
+  function insertAtCursor(text) {
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const before = editor.value.substring(0, start);
+    const after = editor.value.substring(end);
+    editor.value = before + text + after;
+    editor.selectionStart = editor.selectionEnd = start + text.length;
+    editor.focus();
+    markModified();
+    parseSlides();
+    updateLineNumbers();
+  }
+
+  window.insertSlideAbove = function() {
+    if (currentSlideIndex < 0 || currentSlideIndex >= currentSlides.length) return;
+    const slide = currentSlides[currentSlideIndex];
+    const lines = editor.value.split("\n");
+    const insertLine = Math.max(0, slide.startLine);
+    lines.splice(insertLine, 0, ".================================", "# New Slide", "");
+    editor.value = lines.join("\n");
+    markModified();
+    parseSlides();
+    updateLineNumbers();
+  };
+
+  window.insertSlideBelow = function() {
+    if (currentSlideIndex < 0 || currentSlideIndex >= currentSlides.length) return;
+    const slide = currentSlides[currentSlideIndex];
+    const lines = editor.value.split("\n");
+    const insertLine = slide.endLine + 1;
+    lines.splice(insertLine, 0, ".================================", "# New Slide", "");
+    editor.value = lines.join("\n");
+    markModified();
+    parseSlides();
+    updateLineNumbers();
+  };
+
+  // --- Save ---
+  window.saveFile = async function() {
+    if (!currentFile) return;
+    try {
+      btnSave.disabled = true;
+      const resp = await fetch(`/api/editor/file?name=${encodeURIComponent(currentFile)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: editor.value })
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      originalContent = editor.value;
+      isModified = false;
+      setStatus("Saved", "saved");
+      // Preview will auto-refresh via file watcher
+      setTimeout(refreshPreview, 500);
+    } catch (e) {
+      setStatus(`Save failed: ${e.message}`, "error");
+      btnSave.disabled = false;
+    }
+  };
+
+  // --- New File ---
+  window.newFile = function() {
+    const name = prompt("File name (e.g., my-slides.present):");
+    if (!name) return;
+    if (!name.endsWith(".present") && !name.endsWith(".slide")) {
+      alert("File must end with .present or .slide");
+      return;
+    }
+    const content = `.================================\n# ${name.replace(/\.(present|slide)$/, "")}\n\nYour content here\n`;
+    editor.value = content;
+    currentFile = name;
+    originalContent = "";
+    markModified();
+    parseSlides();
+    updateLineNumbers();
+    files.push({ name });
+    renderFileList();
+  };
+
+  // --- Preview ---
+  function refreshPreview() {
+    const iframe = document.getElementById("preview-frame");
+    const hash = previewPage > 0 ? `#${previewPage}` : "";
+    if (iframe.src === "about:blank" || !iframe.src.includes("/print")) {
+      iframe.src = `/print${hash}`;
+    } else {
+      iframe.contentWindow.location.replace(`/print${hash}`);
+    }
+    resizePreview();
+  }
+
+  function resizePreview() {
+    const container = document.getElementById("preview-frame-container");
+    const iframe = document.getElementById("preview-frame");
+    const cw = container.clientWidth;
+    const ch = container.clientHeight;
+    // 16:9 aspect ratio
+    const ratio = 16 / 9;
+    let w, h;
+    if (cw / ch > ratio) {
+      h = ch;
+      w = h * ratio;
+    } else {
+      w = cw;
+      h = w / ratio;
+    }
+    iframe.style.width = w + "px";
+    iframe.style.height = h + "px";
+  }
+
+  window.previewNav = function(delta) {
+    const totalRendered = countRenderedPagesUpTo(currentSlides.length);
+    const minPage = globalSlideOffset;
+    const maxPage = globalSlideOffset + totalRendered - 1;
+    previewPage = Math.max(minPage, Math.min(previewPage + delta, maxPage));
+    renderSlideList();
+    updatePreviewSlide();
+  };
+
+  function updatePreviewSlide() {
+    const totalRendered = countRenderedPagesUpTo(currentSlides.length);
+    const localIndex = previewPage - globalSlideOffset;
+    const info = document.getElementById("preview-page-info");
+    info.textContent = `${localIndex + 1} / ${totalRendered || 1}`;
+    try {
+      const iframe = document.getElementById("preview-frame");
+      if (iframe.contentWindow) {
+        iframe.contentWindow.location.hash = `#${previewPage}`;
+      }
+    } catch(e) { /* cross-origin */ }
+  }
+
+  // --- Line Numbers ---
+  function updateLineNumbers() {
+    const count = editor.value.split("\n").length;
+    const nums = [];
+    for (let i = 1; i <= count; i++) nums.push(i);
+    lineNumbers.textContent = nums.join("\n");
+  }
+
+  // --- Editor Events ---
+  editor.addEventListener("input", () => {
+    markModified();
+    updateLineNumbers();
+    // Debounced slide re-parse
+    clearTimeout(saveTimeout);
+    saveTimeout = setTimeout(() => parseSlides(), 300);
+  });
+
+  editor.addEventListener("scroll", () => {
+    lineNumbers.scrollTop = editor.scrollTop;
+  });
+
+  editor.addEventListener("keydown", (e) => {
+    // Ctrl+S to save
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
+      e.preventDefault();
+      saveFile();
+      return;
+    }
+    // Ctrl+G to go to slide
+    if ((e.ctrlKey || e.metaKey) && e.key === "g") {
+      e.preventDefault();
+      const num = prompt(`Go to slide (1-${currentSlides.length}):`);
+      if (num) selectSlide(parseInt(num, 10) - 1);
+      return;
+    }
+    // Tab inserts spaces
+    if (e.key === "Tab") {
+      e.preventDefault();
+      insertAtCursor("  ");
+    }
+  });
+
+  function markModified() {
+    isModified = editor.value !== originalContent;
+    btnSave.disabled = !isModified;
+    if (isModified) {
+      setStatus("Modified", "");
+    }
+  }
+
+  // --- Editor Tab Switching ---
+  window.switchEditorTab = function(tab) {
+    document.getElementById("tab-source").classList.toggle("active", tab === "source");
+    document.getElementById("tab-properties").classList.toggle("active", tab === "properties");
+    document.getElementById("editor-container").style.display = tab === "source" ? "flex" : "none";
+    document.getElementById("props-panel").classList.toggle("active", tab === "properties");
+    if (tab === "properties") {
+      loadSlideProperties(currentSlideIndex);
+    }
+  };
+
+  // --- Resizer ---
+  (function setupResizer() {
+    const resizer = document.getElementById("resizer");
+    const editorPanel = document.getElementById("editor-panel");
+    const previewPanel = document.getElementById("preview-panel");
+    let startX, startWidthEditor;
+
+    resizer.addEventListener("mousedown", (e) => {
+      startX = e.clientX;
+      startWidthEditor = editorPanel.getBoundingClientRect().width;
+      resizer.classList.add("active");
+      document.addEventListener("mousemove", onMouseMove);
+      document.addEventListener("mouseup", onMouseUp);
+      e.preventDefault();
+    });
+
+    function onMouseMove(e) {
+      const dx = e.clientX - startX;
+      const newWidth = startWidthEditor + dx;
+      if (newWidth > 200 && newWidth < window.innerWidth - 300) {
+        editorPanel.style.flex = "none";
+        editorPanel.style.width = newWidth + "px";
+        previewPanel.style.flex = "1";
+        resizePreview();
+      }
+    }
+
+    function onMouseUp() {
+      resizer.classList.remove("active");
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+    }
+  })();
+
+  // --- Status ---
+  function setStatus(msg, type) {
+    status.textContent = msg;
+    status.className = "toolbar-status " + (type || "");
+  }
+
+  // --- Utilities ---
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // --- Detect current slide from cursor position ---
+  editor.addEventListener("click", () => {
+    detectSlideFromCursor();
+  });
+
+  editor.addEventListener("keyup", (e) => {
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Home","End","PageUp","PageDown"].includes(e.key)) {
+      detectSlideFromCursor();
+    }
+  });
+
+  function detectSlideFromCursor() {
+    const pos = editor.selectionStart;
+    const textBefore = editor.value.substring(0, pos);
+    const lineNum = textBefore.split("\n").length - 1;
+    for (let i = 0; i < currentSlides.length; i++) {
+      if (lineNum >= currentSlides[i].startLine && lineNum <= currentSlides[i].endLine) {
+        if (i !== currentSlideIndex) {
+          currentSlideIndex = i;
+          previewPage = globalSlideOffset + countRenderedPagesUpTo(i);
+          renderSlideList();
+          updatePreviewSlide();
+        }
+        break;
+      }
+    }
+  }
+
+  // --- Resize handler ---
+  window.addEventListener("resize", () => resizePreview());
+
+  // --- Init ---
+  loadFiles();
+  updateLineNumbers();
+  setTimeout(resizePreview, 100);
+
+  // SSE for live reload
+  const evtSource = new EventSource("/events");
+  evtSource.addEventListener("message", (e) => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.Reload) {
+        setTimeout(refreshPreview, 200);
+      }
+    } catch(err) { /* ignore */ }
+  });
+  evtSource.addEventListener("error", () => {
+    // Silent reconnect
+  });
+
+})();
+</script>
+</body>
+</html>

@@ -36,6 +36,9 @@ func configureServer(config configuration.Config) (handler http.Handler) {
 	http.Handle("GET /api/users", handlers.APIUsers(config))
 	http.Handle("GET /api/connections", handlers.APIConnections(config, wsServer))
 	http.Handle("GET /api/cmd/", handlers.APICmd(config))
+	http.Handle("GET /editor", handlers.Editor(editorPage, config))
+	http.Handle("GET /api/editor/files", handlers.EditorAPIFiles(config))
+	http.Handle("/api/editor/file", handlers.EditorAPIFile(config))
 
 	sub, err := fs.Sub(dist, "ui/static")
 	if err != nil {

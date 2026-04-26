@@ -25,6 +25,9 @@ var statsPage []byte
 //go:embed ui/options.html
 var optionsPage []byte
 
+//go:embed ui/editor.html
+var editorPage []byte
+
 func main() { //revive:disable:function-length
 	_ = godotenv.Load("present.env")
 	_ = godotenv.Overload(".env")
