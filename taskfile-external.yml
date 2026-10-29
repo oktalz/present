@@ -4,8 +4,8 @@ version: '3'
 vars:
   BOXICONS_VERSION: 2.1.4
   HIGHLIGHT_JS_VERSION: 11.12.0
-  MERMAID_JS_VERSION: 11.17.2
-  CHART_JS_VERSION: 4.5.1
+  MERMAID_JS_VERSION: 12.2.0
+  CHART_JS_VERSION: 4.6.1
 
 tasks:
   mermaidjs-check-latest-version:
@@ -48,7 +48,7 @@ tasks:
       - wget -q -O ui/static/boxicons.js https://unpkg.com/boxicons@{{.BOXICONS_VERSION}}/dist/boxicons.js
       - wget -q -O ui/static/boxicons.min.css https://unpkg.com/boxicons@{{.BOXICONS_VERSION}}/css/boxicons.min.css
       - mkdir -p ui/static/fonts
-      - wget -q -O ui/static/fonts/boxicons.woff2 https://cdn.jsdelivr.net/npm/boxicons@latest/fonts/boxicons.woff2
-      - wget -q -O ui/static/fonts/boxicons.woff https://cdn.jsdelivr.net/npm/boxicons@latest/fonts/boxicons.woff
-      - wget -q -O ui/static/fonts/boxicons.ttf https://cdn.jsdelivr.net/npm/boxicons@latest/fonts/boxicons.ttf
+      - wget -q -O ui/static/fonts/boxicons.woff2 https://cdn.jsdelivr.net/npm/boxicons@{{.BOXICONS_VERSION}}/fonts/boxicons.woff2
+      - wget -q -O ui/static/fonts/boxicons.woff https://cdn.jsdelivr.net/npm/boxicons@{{.BOXICONS_VERSION}}/fonts/boxicons.woff
+      - wget -q -O ui/static/fonts/boxicons.ttf https://cdn.jsdelivr.net/npm/boxicons@{{.BOXICONS_VERSION}}/fonts/boxicons.ttf
       - #wget -q -O ui/static/anime.min.js https://raw.githubusercontent.com/juliangarnier/anime/refs/heads/master/lib/anime.min.js
